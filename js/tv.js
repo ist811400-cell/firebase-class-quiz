@@ -8,7 +8,7 @@ function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080);$('#stage').st
 addEventListener('resize',fit);fit();
 
 /* 그림이 얼마나 드러났는지 0~1 (멈추기 단추를 지원) */
-const prog=()=>{const p=st?.cur?.prog;if(!p)return 0;return Math.min(p.cap??.8,(p.base+(p.run?Date.now()-p.since:0))/(p.dur*1000))};
+const prog=()=>{const p=st?.cur?.prog;if(!p)return 0;if(p.from!==undefined){const u=Math.min(1,Math.max(0,(Date.now()-p.at)/700)),to=p.base/p.dur/1000;return p.from+(to-p.from)*u*u*(3-2*u)}return Math.min(p.cap??.8,(p.base+(p.run?Date.now()-p.since:0))/(p.dur*1000))};
 const revealed=()=>['reveal','box'].includes(st?.ph);
 
 /* ── 문제 칸 ── */
@@ -30,7 +30,9 @@ async function body(){const b=$('#body'),c=st.cur,ph=st.ph,q=c?.q;
  if(q.type=='song'&&media){vid=new Audio(media);clip()}
  if(q.type=='slide'){vid=$('#body video')||(q.kind=='audio'?new Audio(media):null);if(vid)clip()}
  if(revealed())answer()}
-const hint=()=>st.cur.hint&&st.cur.q.hint?`<small class="hint">힌트: ${esc(st.cur.q.hint)}</small>`:'';
+const hints=()=>{const c=st.cur;return [c.hint&&c.q.hint&&'힌트: '+c.q.hint,c.chs&&'초성: '+chosung(c.q.a[0])].filter(Boolean)},hint=()=>hints().map(t=>`<small class="hint">${esc(t)}</small>`).join('');
+function putHint(){const c=st.cur;if(!c||!['play','count'].includes(st.ph))return;const b=$('#body'),h=hints();if($$('.hint',b).map(e=>e.textContent).join('|')==h.join('|'))return;$$('.hint',b).forEach(e=>e.remove());$('.hcap',b)?.remove();if(!h.length)return sizeText();
+ const w=$('.q',b);if(w){w.insertAdjacentHTML('beforeend',hint());sizeText()}else b.insertAdjacentHTML('beforeend',`<div class="cap hcap">${hint()}</div>`)}
 const text=t=>`<div class="q"><div>${esc(t).replace(/\n/g,'<br>')}</div>${hint()}</div>`;
 function slide(){const q=st.cur.q;if(q.yt)return `<div class="pic"><iframe style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay;encrypted-media" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(q.yt)}?autoplay=1&rel=0&start=${+q.from||0}${q.to?'&end='+ +q.to:''}"></iframe></div>${q.q?`<div class="cap" style="bottom:auto">${esc(q.q)}</div>`:''}`;
  if(!url)return text(q.q);const cap=q.q?`<div class="cap" style="bottom:auto">${esc(q.q)}</div>`:'';
@@ -40,10 +42,12 @@ function slide(){const q=st.cur.q;if(q.yt)return `<div class="pic"><iframe style
 function sizeText(){const w=$('#body .q');if(!w)return;const B=$('#body'),okf=()=>w.scrollWidth<=B.clientWidth+1&&[...w.children].reduce((a,e)=>a+e.offsetHeight+34,0)<=B.clientHeight-(revealed()?140:0);
  const C=[...(st.cur.q.a?.[0]||'')],n=C.length,sp=C.filter(c=>c==' ').length;w.style.setProperty('--cs',Math.max(44,Math.min(146,(B.clientWidth-90-18*n)/(1.42*(n-sp)+.36*sp)))+'px');shrink(w,'--qs',106,40,okf)}
 /* 앞부분만 들려주기 */
-function clip(){const q=st.cur.q;vid.currentTime=+q.from||0;vid.volume=st.vol?.media??1;vid.ontimeupdate=()=>{if(q.to&&vid.currentTime>=+q.to&&!revealed())vid.pause()};media()}
+function clip(){const q=st.cur.q;vid.currentTime=+q.from||0;vid.volume=st.vol?.media??1;vid.ontimeupdate=clipEnd;media()}
+/* 정한 끝(+더 듣기)에 닿으면 멈추고 조종 창에 알린다 */
+function clipEnd(){const c=st?.cur,p=c?.play;if(!vid||vid.paused||!p||!+c.q.to||revealed()||vid.currentTime<+c.q.to+(p.x||0))return;vid.pause();ch.postMessage({ended:c.no,x:p.x||0})}
 let playNo=null;
-function media(){const p=st?.cur?.play;if(!vid||!p)return;vid.volume=st.vol?.media??1;const k=st.cur.no+'/'+p.n+p.run;if(k==playNo&&vid.dataset2)return;
- if(playNo===null||!playNo.startsWith(st.cur.no+'/'+p.n))vid.currentTime=+st.cur.q.from||0;playNo=k;vid.dataset2=1;p.run?vid.play().catch(e=>console.warn('재생',e.name)):vid.pause()}
+function media(){const p=st?.cur?.play;if(!vid||!p)return;vid.volume=st.vol?.media??1;const k=st.cur.no+'/'+p.n+'/'+(p.x||0)+p.run;if(k==playNo&&vid.dataset2)return;
+ if(playNo===null||!playNo.startsWith(st.cur.no+'/'+p.n+'/'))vid.currentTime=+st.cur.q.from||0;playNo=k;vid.dataset2=1;p.run?vid.play().catch(e=>console.warn('재생',e.name)):vid.pause()}
 
 /* 사진 퀴즈: 사진 비율 그대로 칸에 맞춘다 */
 async function picture(b,k){const im=new Image();im.src=url;try{await im.decode()}catch{b.innerHTML='<div class="q">사진을 찾지 못했어요</div>';sizeText();return}
@@ -53,11 +57,11 @@ async function picture(b,k){const im=new Image();im.src=url;try{await im.decode(
  if(t=='zoom')im.style.transformOrigin=`${(c.q.fx??.5)*100}% ${(c.q.fy??.5)*100}%`;
  if(t=='tile'){let [gx,gy]=GRID[c.grid||'hard'].g;if(h>w)[gx,gy]=[gy,gx];p.insertAdjacentHTML('beforeend',`<div class="tiles" style="grid-template:repeat(${gy},1fr)/repeat(${gx},1fr);font-size:${Math.min(w/gx,h/gy)*.42}px">${seq(gx*gy,i=>`<b>${i+1}</b>`)}</div>`);pieces=$$('.tiles b',p);order=dull(im,gx,gy)}
  frame()}
-/* 밋밋한 조각부터: 조각 안의 색 변화가 적고 가장자리에 있을수록 먼저 열린다 */
+/* 처음 30%는 밋밋한 배경 조각(색 변화가 적고 가장자리)부터, 그 뒤로는 정답이 있는 조각도 섞어서 연다. 가장 알아보기 쉬운 조각은 대체로 늦게 열린다 */
 function dull(im,gx,gy){const s=10,c=document.createElement('canvas');c.width=gx*s;c.height=gy*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,a=[];
  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const m=[0,0,0],v=[0,0,0];for(let y=0;y<s;y++)for(let z=0;z<s;z++){const o=((j*s+y)*c.width+i*s+z)*4;for(let q=0;q<3;q++){m[q]+=d[o+q];v[q]+=d[o+q]**2}}
   const sd=[0,1,2].reduce((t,q)=>t+Math.sqrt(Math.max(0,v[q]/100-(m[q]/100)**2)),0)/3,mid=1-Math.hypot((i+.5)/gx-.5,(j+.5)/gy-.5)/.71;a.push([j*gx+i,sd+mid*34+Math.random()*9])}
- return a.sort((p,q)=>p[1]-q[1]).map(p=>p[0])}
+ const l=a.sort((p,q)=>p[1]-q[1]).map(p=>p[0]),n=Math.round(l.length*.3),m=l.length-n;return [...l.slice(0,n),...l.slice(n).map((o,i)=>[o,i/m+Math.random()*.9]).sort((p,q)=>p[1]-q[1]).map(p=>p[0])]}
 
 function cupsSvg(g){const s=Math.min(1,3.3/g.n);return `<svg id="cups" viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid meet"><path d="M20 430H980L1000 480H0Z" fill="var(--acc)" opacity=".28"/><g id="nums" font-family="Jua" font-size="62" text-anchor="middle" fill="var(--ink)" opacity="0">${seq(g.n,i=>`<text x="${cx(i,g.n)}" y="532">${i+1}번</text>`)}</g><circle id="ball" r="${32*s}" cy="${424-30*s}" fill="#ffb52e" stroke="#c77f0a" stroke-width="6"/><g id="cg">${seq(g.n,i=>`<g class="cup" data-i="${i}"><path d="M-78 -230H78L112 20H-112Z" fill="#e2473f"/><path d="M-78 -230H-40L-62 20H-112Z" fill="#fff" opacity=".28"/><rect x="-120" y="4" width="240" height="30" rx="15" fill="#a92d27"/></g>`)}</g></svg>`}
 const cx=(i,n)=>1000*(i+.5)/n;
@@ -70,7 +74,7 @@ function cups(){const g=st.cur.cup,els=$$('.cup');if(!els.length)return;const s=
  const G=$('#cg'),want=[...els].sort((a,b)=>a.ord-b.ord);if(want.some((e,i)=>G.children[i]!=e))G.append(...want);
  const B=$('#ball');B.setAttribute('cx',pos[g.start]);B.style.opacity=lift>0?1:0;$('#nums').setAttribute('opacity',t>g.len-.3?1:0)}
 
-function answer(){const c=st.cur,b=$('#body');$('.answer',b)?.remove();b.insertAdjacentHTML('beforeend',`<div class="answer">정답은 ${esc(c.ans)}!${c.q.note?`<small>${esc(c.q.note)}</small>`:''}${c.q.credit?`<small class="cr">${esc(c.q.credit)}</small>`:''}</div>`);$('.q',b)?.classList.add('ansOn');sizeText();
+function answer(){const c=st.cur,b=$('#body');$('.answer',b)?.remove();$('.hcap',b)?.remove();b.insertAdjacentHTML('beforeend',`<div class="answer">정답은 ${esc(c.ans)}!${c.q.note?`<small>${esc(c.q.note)}</small>`:''}${c.q.credit?`<small class="cr">${esc(c.q.credit)}</small>`:''}</div>`);$('.q',b)?.classList.add('ansOn');sizeText();
  const p=$('.pic',b);if(p&&p.im){const h=b.clientHeight-$('.answer',b).offsetHeight-14,k=Math.min(1,h/p.offsetHeight);p.style.width=p.offsetWidth*k+'px';p.style.height=p.offsetHeight*k+'px';p.parentNode.style.alignItems='start'}
  const C=$('#cups');if(C)C.style.height=`calc(100% - ${$('.answer',b).offsetHeight+10}px)`;frame()}
 
@@ -131,14 +135,14 @@ function sounds(){const c=st.cur,ph=st.ph,B=c?.box?.s||'',k=ph+(st.alert||'')+B,
  const quiet=c&&['play','count'].includes(ph)&&(c.q.type=='song'||c.q.type=='slide'&&(c.q.yt||c.q.kind=='video'||c.q.kind=='audio'));
  Sound.bgm(!Sound.ready()||!st.bgm||quiet?'':ph=='podium'?'podium':['play','count'].includes(ph)?'think':'lobby')}
 async function draw(s){st=s;if(s.vol)Sound.vol(s.vol);seats();foot();over();await body();
- const h=$('#body .hint');if(st.cur?.hint&&!h&&st.cur.q.hint&&['play','count'].includes(st.ph)){const w=$('#body .q');if(w){w.insertAdjacentHTML('beforeend',hint());sizeText()}else if(!$('#body .cap'))$('#body').insertAdjacentHTML('beforeend',`<div class="cap" style="top:auto">힌트: ${esc(st.cur.q.hint)}</div>`)}
+ putHint();
  media();sounds();frame()}
-function frame(){const c=st?.cur;if(!c)return;const p=prog(),r=revealed(),P=$('#body .pic');
+function frame(){const c=st?.cur;if(!c)return;clipEnd();const p=prog(),r=revealed(),P=$('#body .pic');
  if(P?.im){if(c.q.type=='zoom')P.im.style.transform=`scale(${r?1:1+((c.q.z||14)-1)*Math.pow(1-p,2.3)})`;
   if(c.q.type=='mosaic'){const cv=$('canvas',P),w=r?Math.min(1400,P.im.naturalWidth):Math.round(6*Math.pow(9,Math.floor(p*14)/14)),h=Math.max(1,Math.round(w*P.im.naturalHeight/P.im.naturalWidth));if(cv.width!=w||cv.v!=c.no){cv.v=c.no;cv.width=w;cv.height=h;const x=cv.getContext('2d');x.imageSmoothingQuality='high';shrinkDraw(x,P.im,w,h);cv.style.imageRendering=r?'auto':'pixelated'}}
-  if(pieces.length){const n=r?1e9:Math.floor(p*pieces.length*.75);order.forEach((o,i)=>pieces[o].classList.toggle('off',i<n))}}
+  if(pieces.length){const n=r?1e9:Math.round(p*pieces.length);order.forEach((o,i)=>pieces[o].classList.toggle('off',i<n))}}
  if(c.q.type=='cup'&&['play','count','reveal','box'].includes(st.ph))cups();
- const E=$$('#body .eq i');if(E.length){const live=vid&&!vid.paused;E.forEach((e,i)=>e.style.height=(live?18+72*Math.abs(Math.sin(Date.now()/1000*(2.1+i%4*.7)+i*1.3)):10)+'%')}
+ const E=$$('#body .eq i');if(E.length){const live=vid?!vid.paused:c.q.type=='song'&&c.q.yt&&c.play?.run&&st.ph!='card';E.forEach((e,i)=>e.style.height=(live?18+72*Math.abs(Math.sin(Date.now()/1000*(2.1+i%4*.7)+i*1.3)):10)+'%')}
  const T=$('.timer');if(T&&c.endsAt){const left=st.ph=='count'?0:Math.max(0,(c.endsAt-Date.now())/1000),wait=Date.now()<c.openAt,s=Math.ceil(Math.min(left,c.sec));T.style.setProperty('--k',Math.min(1,left/c.sec));$('.n',T).textContent=s;T.classList.toggle('lo',s<=5);if(st.ph=='play'&&!wait&&s!=lastSec){if(s<=5&&s>0)Sound.play('tick');lastSec=s}if(wait)$('.m',T).textContent='공이 어디로 가는지 잘 보세요!';else if($('.m',T).textContent.startsWith('공이'))foot()}
  const C=$('#count');if(st.ph=='count'){const i=Math.floor((Date.now()-c.countAt)/900),w=['하나','둘','셋!'][Math.min(2,i)]||'';if(w!=lastBeat){lastBeat=w;C.className='on';C.innerHTML=`<span>${w}</span>`;if(w)Sound.play('beat')}}else if(lastBeat||C.className){lastBeat='';C.className=''}}
 /* 큰 사진을 아주 작게 줄일 때 색이 튀지 않게 두 번 나눠 줄인다 */

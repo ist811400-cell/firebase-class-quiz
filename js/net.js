@@ -9,15 +9,15 @@ const Net=(()=>{
   const app=A.initializeApp(FIREBASE_CONFIG),auth=U.getAuth(app),db=D.getDatabase(app);
   await auth.authStateReady();
   const uid=(auth.currentUser||(await ready(U.signInAnonymously(auth),15000,'Firebase 로그인이 되지 않아요.')).user).uid;
-  let off=0,drops=[];const conn=[];
+  let off=0,drops=[],now=null;const conn=[];
   D.onValue(D.ref(db,'.info/serverTimeOffset'),s=>off=s.val()||0);
-  D.onValue(D.ref(db,'.info/connected'),s=>{const on=s.val()===true;if(on)drops.forEach(([p,v])=>D.onDisconnect(D.ref(db,p)).set(v));conn.forEach(f=>f(on))});
+  D.onValue(D.ref(db,'.info/connected'),s=>{const on=now=s.val()===true;if(on)drops.forEach(([p,v])=>D.onDisconnect(D.ref(db,p)).set(v));conn.forEach(f=>f(on))});
   return {uid,mode:'live',now:()=>Date.now()+off,
    on:(p,f,bad)=>D.onValue(D.ref(db,p),s=>f(s.val()),bad||(e=>console.warn(p,e.code))),
    get:async p=>(await D.get(D.ref(db,p))).val(),
    set:(p,v)=>D.set(D.ref(db,p),v),update:(p,o)=>D.update(D.ref(db,p),o),remove:p=>D.remove(D.ref(db,p)),
    onDrop:(p,v)=>{drops=drops.filter(d=>d[0]!=p);if(v!==undefined){drops.push([p,v]);D.onDisconnect(D.ref(db,p)).set(v)}else D.onDisconnect(D.ref(db,p)).cancel()},
-   onConn:f=>conn.push(f)}}
+   onConn:f=>{conn.push(f);if(now!==null)f(now)}}}
 
  /* ── 연습 모드 ── 선생님 창이 서버 노릇을 한다 */
  const parts=p=>p.split('/').filter(Boolean);
