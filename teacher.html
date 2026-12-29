@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>퀴즈쇼 조종 창 (선생님)</title>
+<link rel="stylesheet" href="css/font.css"><link rel="stylesheet" href="css/teacher.css">
+</head>
+<body>
+<header>
+  <h1>퀴즈쇼</h1>
+  <div class="code">방 번호 <b id="code">····</b></div>
+  <button id="copyUrl">학생 주소 복사</button>
+  <span id="conn" role="status">연결하는 중</span>
+  <span class="sp"></span>
+  <button id="openTv" class="strong">TV 창 열기</button>
+  <button id="btnPodium">시상대</button>
+  <button id="btnSet">설정</button>
+  <button id="btnNew">새 게임</button>
+</header>
+<div id="tip" hidden></div>
+<main>
+  <section id="toc" aria-label="문제 목차">
+    <div class="tabs" id="tabs"></div>
+    <div class="tools"><button id="pickAny">안 한 문제 아무거나</button><button id="eye" aria-pressed="false">정답 보기</button></div>
+    <ol id="list"></ol>
+    <div class="tools foot"><button id="mk">문제 만들기</button><button id="imp">문제집 불러오기</button><button id="exp">문제집 저장</button><button id="wipe">한 표시 지우기</button></div>
+    <input type="file" id="impFile" accept=".quizshow" hidden>
+  </section>
+  <section id="mid">
+    <div class="box" id="now"></div>
+    <button id="main"></button>
+    <p class="key">스페이스 키를 눌러도 됩니다</p>
+    <div class="box" id="next"></div>
+  </section>
+  <section id="kids" aria-label="학생">
+    <div class="khead"><h2>학생 <b id="kn">0</b>명</h2><button id="undo" disabled>되돌리기</button><button id="zero">점수 모두 0</button></div>
+    <div id="klist"></div>
+    <div class="tools foot" id="bots" hidden><button id="addBots">가짜 학생 20명 넣기</button><a href="./" target="_blank" rel="noopener">학생 화면 열어 보기</a></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="js/config.js"></script><script src="js/core.js"></script><script src="js/net.js"></script><script src="js/store.js"></script><script src="js/maker.js"></script><script src="js/teacher.js"></script>
+</body>
+</html>
