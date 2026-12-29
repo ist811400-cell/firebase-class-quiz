@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>퀴즈쇼 조종 창 (선생님)</title>
-<link rel="stylesheet" href="css/font.css?v=1230a"><link rel="stylesheet" href="css/teacher.css?v=1230a">
+<link rel="stylesheet" href="css/font.css?v=1230f"><link rel="stylesheet" href="css/teacher.css?v=1230f">
 </head>
 <body>
 <header>
-  <h1>퀴즈쇼</h1>
+  <h1 id="ttl">퀴즈쇼</h1><small id="ver"></small>
   <div class="code">방 번호 <b id="code">····</b></div>
   <button id="copyUrl">학생 주소 복사</button>
   <span id="conn" role="status">연결하는 중</span>
@@ -34,13 +34,14 @@
     <div class="box" id="next"></div>
   </section>
   <section id="kids" aria-label="학생">
-    <div class="khead"><h2>학생 <b id="kn">0</b>명</h2><button id="undo" disabled>되돌리기</button><button id="zero">점수 모두 0</button></div>
+    <div class="khead"><h2>학생 <b id="kn">0</b>명</h2><button id="reg" class="strong" hidden>학생 등록</button><button id="undo" disabled>되돌리기</button><button id="zero">점수 모두 0</button></div>
+    <div id="solo" hidden><span>+ − 한 번에</span><div class="seg" id="give"></div></div>
     <div id="klist"></div>
     <div class="tools foot" id="bots" hidden><button id="addBots">가짜 학생 20명 넣기</button><a href="./" target="_blank" rel="noopener">학생 화면 열어 보기</a></div>
   </section>
 </main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
-<script src="js/config.js?v=1230a"></script><script src="js/core.js?v=1230a"></script><script src="js/net.js?v=1230a"></script><script src="js/store.js?v=1230a"></script><script src="js/maker.js?v=1230a"></script><script src="js/teacher.js?v=1230a"></script>
+<script src="js/config.js?v=1230f"></script><script src="js/core.js?v=1230f"></script><script src="js/net.js?v=1230f"></script><script src="js/store.js?v=1230f"></script><script src="js/maker.js?v=1230f"></script><script src="js/teacher.js?v=1230f"></script>
 </body>
 </html>

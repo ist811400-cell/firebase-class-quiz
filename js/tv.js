@@ -1,5 +1,5 @@
 /* TV 화면: 조종 창이 보내 주는 상태(st)를 그리기만 한다 */
-const ch=new BroadcastChannel('quizshow-tv');
+const ch=new BroadcastChannel(/[?&]solo/.test(location.search)?'quizshow-solo':'quizshow-tv');
 let st=null,url='',keyBody='',keyFoot='',keyOver='',order=[],pieces=[],vid=null,lastBeat='',lastSec=-1,swapNo=-1;
 const PAL=['#e2473f','#2f78c9','#f2b321','#0f8a55'];
 (function bg(){$('#bg').innerHTML=`<svg width="1920" height="1080" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="#a9d8dc"/>${seq(8,i=>`<g transform="translate(${i*245+20} 60)"><rect width="200" height="190" fill="#e9fbff" stroke="#fff" stroke-width="12"/><path d="M100 0V190M0 95H200" stroke="#fff" stroke-width="8"/></g>`)}<rect y="330" width="1920" height="180" fill="#3b8f97"/><rect y="500" width="1920" height="16" fill="#2b6d74"/><rect y="516" width="1920" height="564" fill="#dda25d"/>${seq(12,i=>`<path d="M0 ${516+i*i*4.4+i*6}H1920" stroke="#c4853f" stroke-width="4"/>`)}<path d="M960 516 700 1080M960 516 1220 1080M-200 900H2120" stroke="#fff" stroke-width="12" opacity=".6"/><ellipse cx="960" cy="900" rx="430" ry="95" fill="none" stroke="#fff" stroke-width="12" opacity=".6"/><path d="M0 8Q480 70 960 8T1920 8" fill="none" stroke="#fff" stroke-width="5"/>${seq(32,i=>`<path d="M${i*60+4} ${18+Math.sin(i/32*Math.PI*2)*18}h44l-22 42z" fill="${PAL[i%4]}"/>`)}</svg>`})();
@@ -9,6 +9,8 @@ addEventListener('resize',fit);fit();
 
 /* 그림이 얼마나 드러났는지 0~1 (멈추기 단추를 지원) */
 const prog=()=>{const p=st?.cur?.prog;if(!p)return 0;if(p.from!==undefined){const u=Math.min(1,Math.max(0,(Date.now()-p.at)/700)),to=p.base/p.dur/1000;return p.from+(to-p.from)*u*u*(3-2*u)}return Math.min(p.cap??.8,(p.base+(p.run?Date.now()-p.since:0))/(p.dur*1000))};
+/* 혼자 진행의 선착순은 1등만 점수를 받는다 */
+const fastPts=()=>st.solo?PTS.slice(0,1):PTS;
 const revealed=()=>['reveal','box'].includes(st?.ph);
 
 /* ── 문제 칸 ── */
@@ -16,13 +18,14 @@ const shrink=(el,css,from,min,okf)=>{let v=from;const set=()=>el.style.setProper
 async function body(){const b=$('#body'),c=st.cur,ph=st.ph,q=c?.q;
  const k=ph=='lobby'?'lobby'+st.code+st.url:ph=='podium'?keyBody:ph=='card'?'card'+c.no:c?'q'+c.no+q.id+(revealed()?'r':''):'none';
  if(k==keyBody)return;const same=keyBody==k.slice(0,-1)&&k.endsWith('r');keyBody=k;
- const mode=c?(c.mode=='fast'?`선착순 ${PTS.map(p=>p*(c.x2?2:1)).join('·')}점`:q.type=='num'?`가까운 순서 ${PTS.map(p=>p*(c.x2?2:1)).join('·')}점`:`한번에 공개 ${ONCE*(c.x2?2:1)}점`):'';
+ const mode=c?(c.mode=='fast'?`선착순 ${fastPts().map(p=>p*(c.x2?2:1)).join('·')}점`:q.type=='num'?`가까운 순서 ${PTS.map(p=>p*(c.x2?2:1)).join('·')}점`:`한번에 공개 ${ONCE*(c.x2?2:1)}점`):'';
  $('#head').innerHTML=ph=='lobby'||!c?'':`<span class="no">문제 ${c.no}</span><span>${TYPES[q.type].n}</span><span class="sp"></span>${c.x2?'<span class="tag x2">점수 2배</span>':''}${c.bx?'<span class="tag bx">점수상자</span>':''}<span class="tag">${mode}</span>`;
  if(same){answer();return}
  vid?.pause?.();vid=null;pieces=[];swapNo=-1;
+ if(ph=='lobby'&&st.solo){b.innerHTML='<div class="lobby"><h1>우리 반 퀴즈쇼</h1><div style="font-size:64px">곧 시작해요!</div></div>';return}
  if(ph=='lobby'){b.innerHTML=`<div class="lobby"><h1>우리 반 퀴즈쇼</h1><div>크롬북으로 들어오세요</div><div class="url">${esc(decodeURI(st.url).replace(/^https?:\/\//,''))}</div><div style="margin-top:22px">방 번호</div><div class="code">${esc(st.code)}</div></div>`;return}
  if(!c){b.innerHTML='';return}
- if(ph=='card'){b.innerHTML=`<div class="cardq"><div>${c.no}번째 문제</div><h1>${TYPES[q.type].n}</h1><div>${c.mode=='fast'?'먼저 맞힌 세 명이 점수를 받아요':q.type=='num'?'정답에 가장 가까운 세 명이 점수를 받아요':'답을 쓰고, 하나 둘 셋에 같이 공개해요'}</div></div>`;return}
+ if(ph=='card'){b.innerHTML=`<div class="cardq"><div>${c.no}번째 문제</div><h1>${TYPES[q.type].n}</h1><div>${c.mode=='fast'?(st.solo?'가장 먼저 맞힌 한 명이 점수를 받아요':'먼저 맞힌 세 명이 점수를 받아요'):q.type=='num'?'정답에 가장 가까운 세 명이 점수를 받아요':'답을 쓰고, 하나 둘 셋에 같이 공개해요'}</div></div>`;return}
  const media=q.media?await Store.url(q.media):'';if(keyBody!=k)return;url=media;
  const T={joke:()=>text(q.q),num:()=>text(q.q),slide:()=>slide(),song:()=>`<div class="q"><div class="eq">${seq(17,()=>'<i></i>')}</div><div>${esc(q.q||TYPES.song.ask)}</div>${hint()}</div>`,
   cho:()=>`<div class="q"><div class="cho">${[...chosung(q.a[0])].map(x=>x==' '?'<i></i>':`<b>${esc(x)}</b>`).join('')}</div>${q.q?`<small>${esc(q.q)}</small>`:''}${hint()}</div>`,cup:()=>cupsSvg(c.cup)};
@@ -34,7 +37,9 @@ const hints=()=>{const c=st.cur;return [c.hint&&c.q.hint&&'힌트: '+c.q.hint,c.
 function putHint(){const c=st.cur;if(!c||!['play','count'].includes(st.ph))return;const b=$('#body'),h=hints();if($$('.hint',b).map(e=>e.textContent).join('|')==h.join('|'))return;$$('.hint',b).forEach(e=>e.remove());$('.hcap',b)?.remove();if(!h.length)return sizeText();
  const w=$('.q',b);if(w){w.insertAdjacentHTML('beforeend',hint());sizeText()}else b.insertAdjacentHTML('beforeend',`<div class="cap hcap">${hint()}</div>`)}
 const text=t=>`<div class="q"><div>${esc(t).replace(/\n/g,'<br>')}</div>${hint()}</div>`;
-function slide(){const q=st.cur.q;if(q.yt)return `<div class="pic"><iframe style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay;encrypted-media" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(q.yt)}?autoplay=1&rel=0&start=${+q.from||0}${q.to?'&end='+ +q.to:''}"></iframe></div>${q.q?`<div class="cap" style="bottom:auto">${esc(q.q)}</div>`:''}`;
+const EQ=()=>`<div class="eq">${seq(17,()=>'<i></i>')}</div>`;
+function slide(){const q=st.cur.q;if(q.yt&&!q.ytTv)return `<div class="q">${EQ()}<div>${esc(q.q||'소리를 잘 들어 보세요!').replace(/\n/g,'<br>')}</div>${hint()}</div>`;
+ if(q.yt)return `<div class="pic"><iframe style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay;encrypted-media" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(q.yt)}?autoplay=1&rel=0&start=${+q.from||0}${q.to?'&end='+ +q.to:''}"></iframe></div>${q.q?`<div class="cap" style="bottom:auto">${esc(q.q)}</div>`:''}`;
  if(!url)return text(q.q);const cap=q.q?`<div class="cap" style="bottom:auto">${esc(q.q)}</div>`:'';
  if(q.kind=='video')return `<div class="pic"><video src="${url}" playsinline style="object-fit:contain;background:#10181a"></video></div>${cap}`;
  if(q.kind=='audio')return `<div class="q"><div class="eq">${seq(17,()=>'<i></i>')}</div><div>${esc(q.q)}</div>${hint()}</div>`;
@@ -79,14 +84,15 @@ function answer(){const c=st.cur,b=$('#body');$('.answer',b)?.remove();$('.hcap'
  const C=$('#cups');if(C)C.style.height=`calc(100% - ${$('.answer',b).offsetHeight+10}px)`;frame()}
 
 /* ── 아래 띠 ── */
-function foot(){const c=st.cur,ph=st.ph,f=$('#foot');let h;
+function foot(){const c=st.cur,ph=st.ph,f=$('#foot'),num=st.solo&&c?.q.type=='num'&&revealed(),rk=c?.mode=='fast'||num;let h;
+ if(ph=='lobby'&&st.solo)h=`<div class="say">${st.pl.length?`${st.pl.length}명이 함께해요`:'선생님이 준비하고 있어요'}</div>`;else
  if(ph=='lobby')h=`<div class="say">${st.pl.length?`${st.pl.length}명이 들어왔어요`:'별명을 정하고 동물을 골라 주세요'}</div>`;
  else if(!c)h='';
- else if(c.mode=='fast')h=`<div class="podium3">${PTS.map((p,i)=>{const u=st.pl.find(x=>x.id==c.wins[i]);return `<div class="${u?'hit':'wait'}"><em>${i+1}등</em><span>${u?esc(u.name):'누구일까?'}</span><small>${u?'정답입니다!':p*(c.x2?2:1)+'점'}</small></div>`}).join('')}</div>`;
+ else if(rk)h=`<div class="podium3${num||!st.solo?'':' one'}">${(num?PTS:fastPts()).map((p,i)=>{const u=st.pl.find(x=>x.id==c.wins[i]);return `<div class="${u?'hit':'wait'}"><em>${i+1}등</em><span>${u?esc(u.name):'누구일까?'}</span><small>${u?num?p*(c.x2?2:1)+'점!':'정답입니다!':p*(c.x2?2:1)+'점'}</small></div>`}).join('')}</div>`;
  else if(ph=='card')h=`<div class="say">답할 시간은 ${c.sec}초예요</div>`;
- else if(ph=='play'||ph=='count'){if(!$('.timer',f)){f.innerHTML='<div class="timer"><div class="n"></div><div class="t"><i></i></div><div class="m"></div></div>'}keyFoot='timer';const n=st.pl.filter(p=>p.sub).length,left=st.pl.filter(p=>p.on).length-n;$('.m',f).textContent=ph=='count'?'다 같이 공개해요!':left<=0&&n?'모두 제출했어요':`${n}명 제출, ${Math.max(0,left)}명 남았어요`;return}
- else h=`<div class="say">${c.good?`${c.good}명이 점수를 받았어요!`:'이번에는 맞힌 사람이 없어요'}</div>`;
- if(h!=keyFoot){const old=keyFoot;keyFoot=h;f.innerHTML=h;if(c?.mode=='fast'&&old.includes('podium3')){const o=(old.match(/class="hit"/g)||[]).length;$$('.podium3 .hit',f).slice(0,o).forEach(e=>e.style.animation='none')}}}
+ else if(ph=='play'||ph=='count'){if(!$('.timer',f)){f.innerHTML='<div class="timer"><div class="n"></div><div class="t"><i></i></div><div class="m"></div></div>'}keyFoot='timer';const n=st.pl.filter(p=>p.sub).length,left=st.pl.filter(p=>p.on).length-n;$('.m',f).textContent=st.solo&&ph!='count'?(Date.now()>c.endsAt?'시간이 끝났어요!':c.cup?'몇 번 컵인지 정하세요!':'답을 크게 써 주세요!'):ph=='count'?'다 같이 공개해요!':left<=0&&n?'모두 제출했어요':`${n}명 제출, ${Math.max(0,left)}명 남았어요`;return}
+ else h=`<div class="say">${c.good?`${c.good}명이 점수를 받았어요!`:st.solo?'맞힌 사람은 손을 들어 주세요!':'이번에는 맞힌 사람이 없어요'}</div>`;
+ if(h!=keyFoot){const old=keyFoot;keyFoot=h;f.innerHTML=h;if(rk&&old.includes('podium3')){const o=(old.match(/class="hit"/g)||[]).length;$$('.podium3 .hit',f).slice(0,o).forEach(e=>e.style.animation='none')}}}
 
 /* ── 학생 자리 ── */
 let grid='';
@@ -100,8 +106,8 @@ function seats(){const el=$('#seats'),pl=st.pl,n=Math.max(20,pl.length),cols=n<=
   put('face',p.face,v=>{const o=$('.disc>svg',e);o?.remove();$('.disc',e).insertAdjacentHTML('afterbegin',FACES[v])});
   put('name',p.name+s,()=>{const L=[...p.name].reduce((a,c)=>a+(/[ -~]/.test(c)?.6:1),0);$('.nm',e).textContent=p.name;$('.plate',e).style.setProperty('--nf',name(s)+'px');$('.nm',e).style.fontSize=Math.min(name(s),(cw-32)/Math.max(L,3.2))+'px'});
   put('score',p.score,(v,old)=>{$('.sc',e).textContent=v;if(old!==undefined&&old!==v){const k=v>old?'up':'down';e.classList.remove('up','down');void e.offsetWidth;e.classList.add(k);setTimeout(()=>e.classList.remove(k),1600)}});
-  put('flag',p.rank?'m'+p.rank:p.sub&&['play','count'].includes(st.ph)&&st.cur.mode!='fast'?'done':'',v=>$('.fl',e).innerHTML=v?`<span class="flag ${v}">${v=='done'?'제출':v[1]+'등'}</span>`:'');
-  const showA=revealed()&&st.cur.mode!='fast';
+  put('flag',p.rank?'m'+p.rank:p.sub&&['play','count'].includes(st.ph)&&st.cur.mode!='fast'?'done':st.solo&&p.ok&&st.cur.mode!='fast'?'good':'',v=>$('.fl',e).innerHTML=v?`<span class="flag ${v=='good'?'done':v}">${v=='done'?'제출':v=='good'?'정답':v[1]+'등'}</span>`:'');
+  const showA=!st.solo&&revealed()&&st.cur.mode!='fast';
   put('ans',showA?(p.ok?'ok':p.t?'no':'nil')+'|'+(p.t||'안 씀')+s:'',v=>{if(!v){$('.an',e).innerHTML='';return}const t=p.t||'안 씀',L=[...t].reduce((a,c)=>a+(/[ -~]/.test(c)?.58:1),0);$('.an',e).innerHTML=`<span class="ans ${v.split('|')[0]}" style="font-size:${Math.max(17,Math.min(s*.3,(cw-28)/Math.max(L,2)))}px">${esc(t)}</span>`});
   e.classList.toggle('away',!p.on);e.classList.toggle('first',top>0&&p.score==top)});
  have.forEach(e=>e.remove())}
@@ -112,7 +118,7 @@ const confetti=()=>seq(46,i=>`<i class="conf" style="left:${(i*41.7)%100}%;backg
 const nm=u=>esc(st.pl.find(p=>p.id==u)?.name||'');
 let roulT=0;
 function over(){const o=$('#over'),c=st.cur,B=c?.box;let h='';
- if(st.ph=='card'&&st.alert)h=st.alert=='x2'?`<div class="card"><h3>점수 2배!</h3><p>${c.mode=='fast'||c.q.type=='num'?'이번 문제는 60점, 40점, 20점이에요':'이번 문제는 40점이에요'}</p></div>`:`<div class="card">${GIFT('')}<p style="font-size:100px" class="y">점수상자가 걸린 문제!</p><p>${c.mode=='fast'||c.q.type=='num'?'1등이 상자를 열 수 있어요':'맞힌 사람 중 한 명이 상자를 열 수 있어요'}</p></div>`;
+ if(st.ph=='card'&&st.alert)h=st.alert=='x2'?`<div class="card"><h3>점수 2배!</h3><p>${st.solo&&c.mode=='fast'?'이번 문제는 60점이에요':c.mode=='fast'||c.q.type=='num'?'이번 문제는 60점, 40점, 20점이에요':'이번 문제는 40점이에요'}</p></div>`:`<div class="card">${GIFT('')}<p style="font-size:100px" class="y">점수상자가 걸린 문제!</p><p>${c.mode=='fast'||c.q.type=='num'?'1등이 상자를 열 수 있어요':'맞힌 사람 중 한 명이 상자를 열 수 있어요'}</p></div>`;
  if(st.ph=='box'&&B){const who=nm(B.uid);
   if(B.s=='ask')h=`<div class="card">${GIFT('')}<p style="margin-top:6px"><span style="color:var(--big)">${who}</span>의 선택은?</p><div class="btn"><b>열기</b><b>포기</b></div></div>`;
   if(B.s=='open')h=`<div class="card">${GIFT('go')}<p>두구두구두구...</p></div>`;
@@ -142,7 +148,7 @@ function frame(){const c=st?.cur;if(!c)return;clipEnd();const p=prog(),r=reveale
   if(c.q.type=='mosaic'){const cv=$('canvas',P),w=r?Math.min(1400,P.im.naturalWidth):Math.round(6*Math.pow(9,Math.floor(p*14)/14)),h=Math.max(1,Math.round(w*P.im.naturalHeight/P.im.naturalWidth));if(cv.width!=w||cv.v!=c.no){cv.v=c.no;cv.width=w;cv.height=h;const x=cv.getContext('2d');x.imageSmoothingQuality='high';shrinkDraw(x,P.im,w,h);cv.style.imageRendering=r?'auto':'pixelated'}}
   if(pieces.length){const n=r?1e9:Math.round(p*pieces.length);order.forEach((o,i)=>pieces[o].classList.toggle('off',i<n))}}
  if(c.q.type=='cup'&&['play','count','reveal','box'].includes(st.ph))cups();
- const E=$$('#body .eq i');if(E.length){const live=vid?!vid.paused:c.q.type=='song'&&c.q.yt&&c.play?.run&&st.ph!='card';E.forEach((e,i)=>e.style.height=(live?18+72*Math.abs(Math.sin(Date.now()/1000*(2.1+i%4*.7)+i*1.3)):10)+'%')}
+ const E=$$('#body .eq i');if(E.length){const live=vid?!vid.paused:(c.q.type=='song'||!c.q.ytTv)&&c.q.yt&&c.play?.run&&st.ph!='card';E.forEach((e,i)=>e.style.height=(live?18+72*Math.abs(Math.sin(Date.now()/1000*(2.1+i%4*.7)+i*1.3)):10)+'%')}
  const T=$('.timer');if(T&&c.endsAt){const left=st.ph=='count'?0:Math.max(0,(c.endsAt-Date.now())/1000),wait=Date.now()<c.openAt,s=Math.ceil(Math.min(left,c.sec));T.style.setProperty('--k',Math.min(1,left/c.sec));$('.n',T).textContent=s;T.classList.toggle('lo',s<=5);if(st.ph=='play'&&!wait&&s!=lastSec){if(s<=5&&s>0)Sound.play('tick');lastSec=s}if(wait)$('.m',T).textContent='공이 어디로 가는지 잘 보세요!';else if($('.m',T).textContent.startsWith('공이'))foot()}
  const C=$('#count');if(st.ph=='count'){const i=Math.floor((Date.now()-c.countAt)/900),w=['하나','둘','셋!'][Math.min(2,i)]||'';if(w!=lastBeat){lastBeat=w;C.className='on';C.innerHTML=`<span>${w}</span>`;if(w)Sound.play('beat')}}else if(lastBeat||C.className){lastBeat='';C.className=''}}
 /* 큰 사진을 아주 작게 줄일 때 색이 튀지 않게 두 번 나눠 줄인다 */
