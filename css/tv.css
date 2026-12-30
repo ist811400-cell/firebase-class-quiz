@@ -6,11 +6,12 @@ html,body{height:100%;overflow:hidden;background:#1d3a3e}
 #bg{inset:0}#bg svg{display:block}
 #panel{left:44px;top:44px;height:806px;width:var(--pw);background:linear-gradient(#cdd5d8,#94a1a6);border-radius:14px;box-shadow:0 12px 0 rgba(80,45,10,.28)}
 #screen{position:absolute;inset:20px;background:#fff;border-radius:8px;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
-#head{display:flex;align-items:center;gap:18px;padding:20px 26px 0;font-size:40px;min-height:84px}
+#head{white-space:nowrap;display:flex;align-items:center;gap:18px;padding:20px 26px 0;font-size:40px;min-height:84px}
 #head .no{background:var(--acc);color:#fff;padding:8px 24px 6px;border-radius:8px;font-size:42px}
 #head .tag{background:var(--soft);padding:8px 20px 6px;border-radius:8px;font-size:33px;white-space:nowrap}
 #head .tag.x2{background:#ffd23c;color:#4b2f00}#head .tag.bx{background:#e2473f;color:#fff}
 #head .sp{margin-left:auto}
+#head:has(.x2):has(.bx){gap:12px}#head:has(.x2):has(.bx) .tag{font-size:30px;padding:8px 14px 6px}
 #body{position:relative;margin:18px 26px 26px;min-height:0}
 #body>*{position:absolute;inset:0}
 .fill{display:grid;place-items:center}
