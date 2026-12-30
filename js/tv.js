@@ -47,12 +47,13 @@ function slide(){const q=st.cur.q;if(q.yt&&!q.ytTv)return `<div class="q">${EQ()
 function sizeText(){const w=$('#body .q');if(!w)return;const B=$('#body'),okf=()=>w.scrollWidth<=B.clientWidth+1&&[...w.children].reduce((a,e)=>a+e.offsetHeight+34,0)<=B.clientHeight-(revealed()?140:0);
  const C=[...(st.cur.q.a?.[0]||'')],n=C.length,sp=C.filter(c=>c==' ').length;w.style.setProperty('--cs',Math.max(44,Math.min(146,(B.clientWidth-90-18*n)/(1.42*(n-sp)+.36*sp)))+'px');shrink(w,'--qs',106,40,okf)}
 /* 앞부분만 들려주기 */
-function clip(){const q=st.cur.q;vid.currentTime=+q.from||0;vid.volume=st.vol?.media??1;vid.ontimeupdate=clipEnd;media()}
+function clip(){const c=st.cur;vid.currentTime=clipFrom(c.q,c.play);vid.volume=st.vol?.media??1;vid.ontimeupdate=clipEnd;vid.onended=()=>{if(revealed())ended()};media()}
+const ended=()=>{const c=st?.cur,p=c?.play;if(p)ch.postMessage({ended:c.no,x:p.x||0,n:p.n})};
 /* 정한 끝(+더 듣기)에 닿으면 멈추고 조종 창에 알린다 */
-function clipEnd(){const c=st?.cur,p=c?.play;if(!vid||vid.paused||!p||!+c.q.to||revealed()||vid.currentTime<+c.q.to+(p.x||0))return;vid.pause();ch.postMessage({ended:c.no,x:p.x||0})}
+function clipEnd(){const c=st?.cur,p=c?.play;if(!vid||vid.paused||!p||!playNo?.startsWith(c.no+'/'+p.n+'/'))return;const end=clipTo(c.q,p,revealed());if(!end||vid.currentTime<end)return;vid.pause();ended()}
 let playNo=null;
 function media(){const p=st?.cur?.play;if(!vid||!p)return;vid.volume=st.vol?.media??1;const k=st.cur.no+'/'+p.n+'/'+(p.x||0)+p.run;if(k==playNo&&vid.dataset2)return;
- if(playNo===null||!playNo.startsWith(st.cur.no+'/'+p.n+'/'))vid.currentTime=+st.cur.q.from||0;playNo=k;vid.dataset2=1;p.run?vid.play().catch(e=>console.warn('재생',e.name)):vid.pause()}
+ if(playNo===null||!playNo.startsWith(st.cur.no+'/'+p.n+'/'))vid.currentTime=clipFrom(st.cur.q,p);playNo=k;vid.dataset2=1;p.run?vid.play().catch(e=>console.warn('재생',e.name)):vid.pause()}
 
 /* 사진 퀴즈: 사진 비율 그대로 칸에 맞춘다 */
 async function picture(b,k){const im=new Image();im.src=url;try{await im.decode()}catch{b.innerHTML='<div class="q">사진을 찾지 못했어요</div>';sizeText();return}
@@ -138,7 +139,7 @@ function sounds(){const c=st.cur,ph=st.ph,B=c?.box?.s||'',k=ph+(st.alert||'')+B,
   if(B=='ask')Sound.play('event');if(B=='open')Sound.play('roll');if(B=='pass')Sound.play('blank');if(B=='res')Sound.play(c.box.bad?'bad':c.box.id=='none'?'blank':'good');if(B=='saved')Sound.play('save');if(ph=='podium')Sound.play('good')}
  else{if(w>prev.w)Sound.play('ding');if(ph=='play'&&subs>prev.s)Sound.play('sub')}
  prev={k,w,s:subs};
- const quiet=c&&['play','count'].includes(ph)&&(c.q.type=='song'||c.q.type=='slide'&&(c.q.yt||c.q.kind=='video'||c.q.kind=='audio'));
+ const quiet=c&&ph=='reveal'&&c.q.type=='song'&&c.play?.run||c&&['play','count'].includes(ph)&&(c.q.type=='song'||c.q.type=='slide'&&(c.q.yt||c.q.kind=='video'||c.q.kind=='audio'));
  Sound.bgm(!Sound.ready()||!st.bgm||quiet?'':ph=='podium'?'podium':['play','count'].includes(ph)?'think':'lobby')}
 async function draw(s){st=s;if(s.vol)Sound.vol(s.vol);seats();foot();over();await body();
  putHint();

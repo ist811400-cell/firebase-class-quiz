@@ -61,9 +61,12 @@ function answers(c,v){if(cur!=c||ph!='play'&&!(ph=='count'&&c.open))return;const
  fb(out);ui();tv()}
 function win(c,u){c.wins.push(u);if(c.wins.length>=Math.min(3,Math.max(1,online()))&&!c.end){c.end=1;c.open=false;c.was=c.prog?.run;c.prog&&hold(false);pub();later(reveal,2400)}return [u,{k:c.k,r:'ok',rank:c.wins.length,until:undefined}]}
 function count(){if(ph!='play')return;clear();const c=cur;ph='count';c.countAt=Date.now();all();later(()=>{c.open=false;pub()},700);later(reveal,3000)}
-function reveal(){if(!cur||!['play','count'].includes(ph))return;clear();unA?.();unA=null;const c=cur;c.open=false;ph='reveal';if(c.play)c.play={...c.play,run:false,end:false};c.pts=award(c);done[c.q.id]=1;save('done',done);
+function reveal(){if(!cur||!['play','count'].includes(ph))return;clear();unA?.();unA=null;const c=cur;c.open=false;ph='reveal';if(c.play)c.play=hasCh(c.q)?chorus(c):{...c.play,run:false,end:false};c.pts=award(c);done[c.q.id]=1;save('done',done);
  const s=scores();for(const u in c.pts)s[u]=(s[u]||0)+c.pts[u];setScores(s,`${c.no}번 문제 점수`,SOLO?{k:c.k,wins:[],fix:{},pts:{}}:undefined);
  fb(Object.keys(G.pl).map(u=>[u,{k:c.k,r:'end',pts:c.pts[u]||0,rank:undefined,until:undefined,score:G.pl[u].score}]));if(!sel||sel.id==c.q.id&&sel.id!='cup')pickNext();all()}
+const chorus=c=>({n:c.play.n+1,run:true,ch:1});
+/* 점수상자나 시상대로 넘어가면 후렴을 멈춘다 */
+const hush=()=>{if(cur?.play?.ch)cur.play={...cur.play,run:false}};
 /* 선생님이 정답·오답을 바꾼다 */
 function flip(u){const c=cur;if(!c||c.q.type=='num')return;if(c.mode=='fast'){const i=c.wins.indexOf(u);if(i>=0){c.wins.splice(i,1);if(ph=='play'){fb([[u,{k:c.k,r:'no',rank:undefined,until:net.now()}],...c.wins.map((w,j)=>[w,{rank:j+1}])]);if(c.end){clear();c.end=0;c.open=true;hold(!!c.was);pub()}}}else if(ph=='play')fb([win(c,u)]);else c.wins.push(u)}else c.fix[u]=!(c.fix[u]??isRight(c.q,c.sub[u].t,c.cup));
  if(ph=='reveal'){const old=c.pts,s=scores();c.pts=award(c);for(const x of new Set([...Object.keys(old),...Object.keys(c.pts)]))if(x in s)s[x]+=(c.pts[x]||0)-(old[x]||0);setScores(s,'정답 고치기');fb(Object.keys(G.pl).map(x=>[x,{pts:c.pts[x]||0}]))}ui();tv()}
@@ -84,7 +87,7 @@ function stage(d){if(!canStep())return;const p=cur.prog,f=fracOf(p),s=d>0?Math.m
 
 /* ── 점수상자 ── */
 const boxWho=c=>{const l=ranked(c)?c.wins.slice(0,1):c.q.type=='num'?(c.near||[]).filter(x=>x.rank==1).map(x=>x.u):Object.keys(c.pts);const o=l.filter(u=>G.pl[u]);return o[rnd(o.length)]};
-function boxAsk(){const c=cur,u=boxWho(c);if(!u)return;c.box={uid:u,s:'ask'};ph='box';clear();net.remove(R()+'/pick/'+u).catch(()=>{}).then(()=>{unP?.();unP=net.on(R()+'/pick/'+u,v=>{if(v==c.k+':open')boxOpen();if(v==c.k+':pass')boxPass()})});all()}
+function boxAsk(){const c=cur,u=boxWho(c);if(!u)return;c.box={uid:u,s:'ask'};ph='box';clear();hush();net.remove(R()+'/pick/'+u).catch(()=>{}).then(()=>{unP?.();unP=net.on(R()+'/pick/'+u,v=>{if(v==c.k+':open')boxOpen();if(v==c.k+':pass')boxPass()})});all()}
 function boxPass(){const b=cur?.box;if(b?.s!='ask')return;unP?.();b.s='pass';c_done();all()}
 const c_done=()=>cur.boxDone=true;
 function boxOpen(){const b=cur?.box;if(b?.s!='ask')return;unP?.();const me=b.uid,s=scores(),r=drawBox(me,s,OPT.zeroAll),oth=kids().filter(p=>p.id!=me);Object.assign(b,{s:'open',id:r.id});
@@ -133,7 +136,7 @@ function now(){const c=cur,e=$('#now');let h='';if(SOLO&&(ph=='lobby'||!c))h=kid
  else{const w=c.wins.map((u,i)=>`${i+1}등 ${G.pl[u]?.name||''}`).join(', '),n=Object.keys(c.sub).length,b=c.box;
   const s=SOLO&&soloSay(c,w)||(ph=='card'?'문제를 소개하고 있어요':ph=='play'?(c.mode=='fast'?(w||'아직 맞힌 사람이 없어요'):c.open?`${n}명 제출, ${Math.max(0,online()-n)}명 남음`:Date.now()<c.openAt?'컵을 섞고 있어요':`시간 끝! ${n}명 제출`):ph=='count'?'하나, 둘, 셋!':ph=='podium'?'시상대를 보여 주고 있어요':ph=='box'?({ask:`${G.pl[b.uid]?.name}: 열까, 포기할까?`,open:'상자를 여는 중',roul:'누구의 점수를 뺏을까?',pass:'상자를 포기했어요',res:b.t,saved:'장기자랑으로 취소했어요'}[b.s]):c.mode=='fast'?w||'맞힌 사람이 없어요':`${Object.keys(c.pts).length}명이 점수를 받았어요`);
   const B=[];if(ph=='play'&&TYPES[c.q.type].pic)B.push(['hold',c.prog.run?'자동 멈추기':'자동으로 넘기기']);
-  if(['play','reveal'].includes(ph)&&(c.q.type=='song'||ytHere(c.q)||c.q.media&&['video','audio'].includes(c.q.kind))){B.push(['again','처음부터 다시']);if(!c.play.end)B.push(['playp',c.play.run?'소리 멈추기':'이어서 듣기']);if(ph=='play'&&+c.q.to)B.push(['more3','3초 더 듣기'])}
+  if(['play','reveal'].includes(ph)&&(c.q.type=='song'||ytHere(c.q)||c.q.media&&['video','audio'].includes(c.q.kind))){if(ph=='reveal'&&hasCh(c.q))B.push(['cho','후렴 다시 듣기']);B.push(['again','처음부터 다시']);if(!c.play.end)B.push(['playp',c.play.run?'소리 멈추기':'이어서 듣기']);if(ph=='play'&&+c.q.to)B.push(['more05','0.5초 더 듣기'],['more1','1초 더 듣기'],['more3','3초 더 듣기'])}
   if(ph=='play'&&c.q.hint)B.push(['hint',c.hint?'힌트 숨기기':'힌트 보여 주기']);if(ph=='play'&&canChs(c.q))B.push(['chs',c.chs?'초성 숨기기':'초성 보여 주기']);
   if(ph=='box'&&b.s=='ask')B.push(['bo',SOLO?'열기':'대신 열기'],['bp',SOLO?'포기':'대신 포기']);if(ph=='box'&&b.s=='res'&&b.bad)B.push(['bs','장기자랑 성공! 취소해 주기']);
   if(canMark()&&!ranked(c)&&kids().length)B.push(['allok','모두 정답'],['nook','모두 지우기']);
@@ -148,10 +151,10 @@ function kidsUi(){const c=cur,l=kids();$('#kn').textContent=l.length;$('#undo').
  $('#klist').innerHTML=l.map(p=>{const s=c?.sub[p.id],ok=s&&(c.mode=='fast'?c.wins.includes(p.id):c.q.type=='num'?!!c.pts[p.id]:c.fix[p.id]??isRight(c.q,s.t,c.cup));
   return `<div class="kid ${p.on?'':'off'}" data-u="${esc(p.id)}">${FACES[p.face]}<div style="min-width:0"><button class="nm" title="이름 고치기, 내보내기">${esc(p.name)}</button><div class="aw">${s?`<b>${esc(s.t)}</b>`:p.on?'':'접속이 끊겼어요'}</div></div>${s&&c.q.type!='num'&&ph!='box'&&ph!='podium'?`<button class="ox ${ok?'o':'x'}" title="눌러서 정답과 오답 바꾸기">${ok?'정답':'오답'}</button>`:'<span></span>'}<div class="pt"><button data-d="-10" aria-label="10점 빼기">−</button><b>${p.score}</b><button data-d="10" aria-label="10점 더하기">+</button></div></div>`}).join('')||'<p class="say2" style="padding:14px 4px">아직 들어온 학생이 없어요.</p>'}
 function ui(){$('#code').textContent=G.code;toc();now();next();kidsUi();const [t,f]=step(),m=$('#main');m.textContent=t;m.disabled=!f;m.onclick=f?()=>f():null;$('#eye').textContent=eye?'정답 가리기':'정답 보기';$('#btnPodium').disabled=['card','play','count'].includes(ph)||!kids().length;ytSync()}
-const songEnd=(no,x)=>{const c=cur;if(!c||c.no!=no||!c.play?.run||(c.play.x||0)!=x||ph!='play'&&ph!='count')return;c.play={...c.play,run:false,end:true};ui();tv()};
+const songEnd=(no,x,n)=>{const c=cur;if(!c||c.no!=no||!c.play?.run||c.play.n!=n||(c.play.x||0)!=x||!['play','count','reveal'].includes(ph))return;c.play={...c.play,run:false,end:true};ui();tv()};
 
 /* ── 유튜브 전주: 영상은 이 창에만 나오고 TV에는 소리 막대만 나온다 ── */
-let yt=null,ytNo=0,ytKey='',ytOk=false,ytLib=null;
+let yt=null,ytAt=0,ytNo=0,ytKey='',ytOk=false,ytLib=null;
 const ytLoad=()=>ytLib??=new Promise((y,n)=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytLib=null;n()};window.onYouTubeIframeAPIReady=y;document.head.append(s)});
 const ytSay=t=>{const e=$('#ytMsg');e.textContent=t;e.classList.toggle('bad',t!=YTIP)},YTIP='이 영상은 TV에 나오지 않고 소리만 나요.';
 /* 유튜브 영상을 이 창에서 트는 문제인지. 자유 문제는 'TV에도 보여 주기'를 골랐을 때만 TV에 나온다 */
@@ -160,10 +163,12 @@ function ytSync(){const c=cur,on=c&&ytHere(c.q)&&!['lobby','podium'].includes(ph
  if(!on){if(ytNo){ytNo=0;ytOk=false;try{yt?.destroy()}catch{}yt=null;$('#ytP').innerHTML=''}return}
  if(ytNo!=c.no){const no=ytNo=c.no;ytOk=false;ytKey='';try{yt?.destroy()}catch{}yt=null;$('#ytP').innerHTML='<div></div>';ytSay(YTIP);
   ytLoad().then(()=>{if(ytNo!=no)return;yt=new YT.Player($('#ytP div'),{width:'100%',height:220,videoId:c.q.yt,playerVars:{start:Math.floor(+c.q.from||0),rel:0,playsinline:1},events:{onReady(){if(ytNo!=no)return;ytOk=true;yt.setVolume(OPT.vMedia*100);ytPlay()},
+   onStateChange(e){const p=cur?.play;if(ytNo==no&&e.data==0&&ph=='reveal'&&p)songEnd(no,p.x||0,p.n)},
    onError(e){if(ytNo==no)ytSay(location.protocol=='file:'?'파일을 바로 열었을 때는 유튜브가 나오지 않아요. 노래 파일(MP3)을 넣거나, 인터넷 주소로 열어 주세요.':e.data==100||e.data==2?'영상을 찾지 못했어요. 유튜브 주소를 확인해 주세요.':'이 영상은 유튜브 밖에서 틀 수 없게 막혀 있어요. 같은 노래의 다른 영상으로 바꿔 주세요.')}}})},()=>ytSay('유튜브에 연결하지 못했어요. 인터넷이나 학교 차단을 확인해 주세요.'));return}
  ytPlay()}
-function ytPlay(){const c=cur,p=c?.play;if(!ytOk||!p)return;const k=[p.n,p.x||0,p.run].join('/');if(k==ytKey)return;if(ytKey.split('/')[0]!=p.n)yt.seekTo(+c.q.from||0,true);ytKey=k;p.run?yt.playVideo():yt.pauseVideo()}
-setInterval(()=>{const c=cur;if(ytOk&&c?.play?.run&&+c.q.to&&['play','count'].includes(ph)&&yt.getPlayerState()==1&&yt.getCurrentTime()>=+c.q.to+(c.play.x||0)){yt.pauseVideo();songEnd(c.no,c.play.x||0)}},80);
+function ytPlay(){const c=cur,p=c?.play;if(!ytOk||!p)return;const k=[p.n,p.x||0,p.run].join('/');if(k==ytKey)return;if(ytKey.split('/')[0]!=p.n){yt.seekTo(clipFrom(c.q,p),true);ytAt=Date.now()}ytKey=k;p.run?yt.playVideo():yt.pauseVideo()}
+/* 후렴으로 막 옮긴 직후에는 옛 위치가 잠깐 읽히므로 1.5초 동안은 끝을 재지 않는다 */
+setInterval(()=>{const c=cur,p=c?.play;if(!ytOk||!p?.run||!['play','count','reveal'].includes(ph)||p.ch&&Date.now()-ytAt<1500)return;const end=clipTo(c.q,p,ph=='reveal');if(end&&yt.getPlayerState()==1&&yt.getCurrentTime()>=end){yt.pauseVideo();songEnd(c.no,p.x||0,p.n)}},80);
 
 /* ── 누르기 ── */
 $('#tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.t;if(t){tab=t;ui()}};
@@ -179,12 +184,12 @@ $('#exp').onclick=async()=>{if(!Q.length)return toast('저장할 문제가 없�
 $('#wipe').onclick=()=>ask('한 표시를 지울까요?',`${tab=='all'?'모든':TYPES[tab].n} 문제의 한 표시가 없어지고, 문제는 그대로 남아요.`,'지우기',()=>{for(const q of shown())delete done[q.id];save('done',done);ui()});
 $('#next').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('eye2')){eye=true;return ui()}if(b.dataset.e){b.dataset.e=='x2'?x2=!x2:bx=!bx;return ui()}const k=b.parentNode.dataset.k,v=b.dataset.v;if(!k)return;if(k=='mode')OPT.modes[sel.type]=v;else OPT[k]=isNaN(v)?v:+v;keepO();ui()};
 $('#next').onchange=e=>{if(e.target.type=='number'){OPT.sec=Math.max(5,Math.min(600,+e.target.value||20));keepO();ui()}};
-$('#now').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c=='allok'||b.dataset.c=='nook')return mark(kids().map(p=>p.id),b.dataset.c=='allok');if(b.classList.contains('eye2')){eye=true;return ui()}const c=cur;
- ({hold(){hold(!c.prog.run)},hint(){c.hint=!c.hint},chs(){c.chs=!c.chs},more(){stage(1)},prev(){stage(-1)},again(){c.play={n:c.play.n+1,run:true,x:c.play.x||0}},more3(){c.play={...c.play,run:true,end:false,x:(c.play.x||0)+3}},playp(){c.play={...c.play,run:!c.play.run}},bo:boxOpen,bp:boxPass,bs:boxSave,stop(){clear();unA?.();unA=null;alertK='';sel=c.q;cur=null;ph='lobby';G.no--;keepG();pub()}})[b.dataset.c]?.();ui();tv()};
+$('#now').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c=='allok'||b.dataset.c=='nook')return mark(kids().map(p=>p.id),b.dataset.c=='allok');if(b.classList.contains('eye2')){eye=true;return ui()}const c=cur,longer=s=>()=>{c.play={...c.play,run:true,end:false,x:(c.play.x||0)+s}};
+ ({hold(){hold(!c.prog.run)},hint(){c.hint=!c.hint},chs(){c.chs=!c.chs},more(){stage(1)},prev(){stage(-1)},cho(){c.play=chorus(c)},again(){c.play={n:c.play.n+1,run:true,x:c.play.x||0}},more05:longer(.5),more1:longer(1),more3:longer(3),playp(){c.play={...c.play,run:!c.play.run}},bo:boxOpen,bp:boxPass,bs:boxSave,stop(){clear();unA?.();unA=null;alertK='';sel=c.q;cur=null;ph='lobby';G.no--;keepG();pub()}})[b.dataset.c]?.();ui();tv()};
 $('#klist').onclick=e=>{const r=e.target.closest('.kid');if(!r)return;const u=r.dataset.u,b=e.target.closest('button');if(b?.dataset.d){const s=scores();s[u]=Math.max(0,s[u]+ +b.dataset.d);setScores(s,`${G.pl[u].name} 점수 고치기`);ui();tv()}else if(b?.classList.contains('mk'))mark([u]);else if(b?.classList.contains('ox'))flip(u);else if(b?.classList.contains('nm'))kidDlg(u)};
 $('#undo').onclick=undo;
 $('#zero').onclick=()=>ask('점수를 모두 0점으로 할까요?','학생은 그대로 남아 있어요. 되돌리기로 다시 살릴 수 있어요.','0점으로',()=>{setScores(Object.fromEntries(Object.keys(G.pl).map(u=>[u,0])),'점수 모두 0');ui();tv()});
-$('#btnPodium').onclick=()=>{ph='podium';all()};
+$('#btnPodium').onclick=()=>{hush();ph='podium';all()};
 $('#copyUrl').onclick=async()=>{const u=urlOf()+'?r='+G.code;try{await navigator.clipboard.writeText(u);toast('복사했어요. 학급 게시판에 붙여 주세요.')}catch{ask('학생 주소',u,'닫기',()=>{})}};
 let tvWin=null;$('#openTv').onclick=()=>{tvWin=window.open(SOLO?'tv.html?solo':'tv.html',SOLO?'quizshowSolo':'quizshowTv',`popup,width=1280,height=760,left=${screen.availLeft+screen.availWidth-1300},top=40`);tvWin?toast('TV 창을 TV 쪽 모니터로 옮긴 뒤 한 번 눌러 주세요'):toast('팝업이 막혔어요. 주소창 오른쪽에서 팝업을 허용해 주세요.')};
 $('#btnNew').onclick=()=>ask('새 게임을 시작할까요?',SOLO?'점수와 문제 번호가 처음으로 돌아가요. 등록한 학생과 문제는 그대로 남아요.':'방 번호가 바뀌고 점수와 학생이 모두 지워져요. 문제와 한 표시는 남아요.','새 게임',newGame);
@@ -210,7 +215,7 @@ addEventListener('keydown',e=>{if(e.code!='Space'||e.repeat||$('#dlg').open||/IN
 addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||$('#dlg').open||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!canStep())return;e.preventDefault();stage(d);ui();tv()});
 addEventListener('keyup',e=>{if(e.code=='Space'&&document.activeElement.tagName=='BUTTON'&&!$('#dlg').open)e.preventDefault()});
 addEventListener('beforeunload',e=>{if(['card','play','count','box'].includes(ph))e.preventDefault()});
-ch.onmessage=({data})=>{if(data.hello||data.awake)tv();if(data.ended)songEnd(data.ended,data.x)};
+ch.onmessage=({data})=>{if(data.hello||data.awake)tv();if(data.ended)songEnd(data.ended,data.x,data.n)};
 
 /* ── 방 만들기와 학생 받기 ── */
 let unK=null;

@@ -12,6 +12,12 @@ const SPEED={slow:{n:'느리게',d:60},mid:{n:'보통',d:40},fast:{n:'빠르게'
 const GRID={easy:{n:'쉬움',g:[6,4]},mid:{n:'보통',g:[8,5]},hard:{n:'어려움',g:[12,7]},max:{n:'아주 어려움',g:[16,10]}};
 const PTS=[30,20,10], ONCE=20;
 
+/* 노래의 후렴: 정답을 공개할 때 cf초부터 ct초까지 들려준다. play.ch가 있으면 후렴을 트는 중 */
+const hasCh=q=>q.type=='song'&&String(q.cf??'')!=='';
+const clipFrom=(q,p)=>+(p?.ch?q.cf:q.from)||0;
+/* 멈출 곳(초). 0이면 멈추지 않는다 */
+const clipTo=(q,p,open)=>p?.ch?+q.ct||0:!open&&+q.to?+q.to+(p?.x||0):0;
+
 /* 글자 답 비교: 띄어쓰기, 문장 부호, 대소문자는 보지 않는다 */
 const norm=s=>String(s??'').normalize('NFC').toLowerCase().replace(/[\s.,!?~·ㆍ'"“”‘’()\[\]\-_:;/\\]/g,'');
 function isRight(q,text,cup){
